@@ -18,6 +18,7 @@ _pins = (machine.Pin(0), machine.Pin(1))  # physical pins 1 and 2
 _running = False
 _position = None  # (epoch_s, ticks_us, frame) of the current minute
 _adjust_us = 0    # applied at the next frame boundary
+_stop = False     # set by stop(); the loop exits at the next second
 
 
 @rp2.asm_pio(set_init=(rp2.PIO.OUT_LOW, rp2.PIO.OUT_LOW))
@@ -62,6 +63,8 @@ def _run(epoch, start):
                 _wait_until(utime.ticks_add(second, low_ms * 1000))
                 _on()
                 _wait_until(utime.ticks_add(second, 1_000_000))
+                if _stop:
+                    return
             adj, _adjust_us = _adjust_us, 0
             start = utime.ticks_add(start, 60_000_000 + adj)
             epoch += 60
@@ -76,9 +79,24 @@ def _run(epoch, start):
 def start(epoch, ticks_us):
     """Start sending, with the minute at UTC epoch second `epoch` beginning
     at ticks_us(). Runs on the second core."""
-    global _running
+    global _running, _adjust_us
     _running = True
+    _adjust_us = 0
     _thread.start_new_thread(_run, (epoch, ticks_us))
+
+
+def stop():
+    """Stop sending and wait (up to 2 s) for the second core to finish."""
+    global _stop
+    _stop = True
+    try:
+        for _ in range(200):
+            if not _running:
+                return
+            utime.sleep_ms(10)
+        raise OSError("transmitter did not stop")
+    finally:
+        _stop = False
 
 
 def running():

@@ -14,6 +14,7 @@ import transmitter
 
 RESYNC_MS = 3_600_000  # hourly, to cancel crystal drift
 RETRY_MS = 30_000
+MAX_DRIFT_US = 500_000  # crystal drift is ~100 ms/hour at worst; more means a clock jump
 
 led = machine.Pin("LED", machine.Pin.OUT)
 led_on = None
@@ -100,9 +101,17 @@ def start(anchor):
 
 
 def correct_drift(anchor, position):
-    # How far the current minute's actual start is from where NTP says it should be.
+    # How far the current minute's actual start is from where NTP says it
+    # should be. Worked out in epoch microseconds rather than ticks, so a
+    # large error can't be hidden by ticks_us() wrapping.
     epoch, ticks, _ = position
-    delta = time.ticks_diff(ntp.ticks_at(anchor, epoch * 1_000_000), ticks)
+    delta = epoch * 1_000_000 - (anchor[1] + time.ticks_diff(ticks, anchor[0]))
+    if abs(delta) > MAX_DRIFT_US:
+        # Too far off to nudge: the minutes would no longer match their labels.
+        log("Clock off by %+.1f s; restarting the transmitter" % (delta / 1_000_000))
+        transmitter.stop()
+        start(anchor)
+        return
     transmitter.adjust(delta)
     log("Drift correction: %+.1f ms" % (delta / 1000))
 
