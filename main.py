@@ -20,25 +20,34 @@ led = machine.Pin("LED", machine.Pin.OUT)
 led_on = None
 failed = False
 shown = None  # (epoch, second) last printed to the console
+line_open = False  # a time code line is partly printed
+resume = False     # a log() broke into it; pad the next symbol back to its column
 DST = {(0, 0): "standard time", (1, 1): "DST", (1, 0): "DST starts today", (0, 1): "DST ends today"}
 
 
 def log(*args):
-    if shown and shown[1] != 59:
+    global line_open, resume
+    if line_open:
         print()  # end the time code line first
+        line_open, resume = False, True
     print(*args)
 
 
 def show(epoch, sec, frame):
     # One symbol per transmitted second; the minute's decoded time after :59.
-    global shown
+    global shown, line_open, resume
     shown = (epoch, sec)
+    if resume and sec:
+        # Each symbol is one column, plus a space after each marker.
+        print(" " * (sec + sum(1 for m in timecode.MARKERS if m < sec)), end="")
+    resume = False
     print({200: "0", 500: "1", 800: "M"}[frame[sec]], end="")
     if sec == 59:
         mn, hr, day, year, dst = timecode.decode(frame)
         print("  %02d:%02d UTC, day %d of %d, %s" % (hr, mn, day, year, DST[dst]))
     elif frame[sec] == 800:
         print(" ", end="")
+    line_open = sec != 59
 
 
 def blink(_):
@@ -133,6 +142,9 @@ def main():
     next_sync = time.ticks_ms()
     while True:
         now = time.ticks_ms()
+        err = transmitter.take_error()
+        if err:
+            log("Transmit error:", err)
         if not transmitter.running() and time.ticks_diff(next_sync, now) > RETRY_MS:
             log("Transmitter stopped; re-syncing")
             next_sync = now

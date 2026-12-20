@@ -19,6 +19,7 @@ _running = False
 _position = None  # (epoch_s, ticks_us, frame) of the current minute
 _adjust_us = 0    # applied at the next frame boundary
 _stop = False     # set by stop(); the loop exits at the next second
+_error = None     # why the loop last stopped, for main.py to log
 
 
 @rp2.asm_pio(set_init=(rp2.PIO.OUT_LOW, rp2.PIO.OUT_LOW))
@@ -49,7 +50,7 @@ def _wait_until(deadline):
 
 
 def _run(epoch, start):
-    global _running, _position, _adjust_us
+    global _running, _position, _adjust_us, _error
     try:
         _off()
         # 2 instructions per cycle; 120 kHz divides 150 MHz exactly on a Pico 2.
@@ -69,7 +70,7 @@ def _run(epoch, start):
             start = utime.ticks_add(start, 60_000_000 + adj)
             epoch += 60
     except Exception as e:
-        print("Transmit error:", e)
+        _error = e  # not printed here: it would land mid time code line
     finally:
         _off()
         _position = None
@@ -105,6 +106,13 @@ def stop():
 
 def running():
     return _running
+
+
+def take_error():
+    """The exception that stopped the transmitter, once; else None."""
+    global _error
+    e, _error = _error, None
+    return e
 
 
 def position():
