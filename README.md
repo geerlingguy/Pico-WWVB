@@ -129,6 +129,8 @@ M 10100011M 001000001M 001100001M 010100000M 000000010M 011000000M  21:53 UTC, d
 
 `uv run test_wwvb.py` checks the generated time code against Python's `datetime` for two years of minutes, including the DST changeovers.
 
+`device_test.py` tries the drift correction and crash recovery on a real Pico, by overriding settings in memory instead of editing the code. Copy the normal files over as in Setup, set `MODE` at the top of the script (`drift`, `restart`, or `crash`), then run it from your computer with `uvx mpremote run device_test.py`. Its comments say what to look for in each mode. `uvx mpremote reset` goes back to normal operation.
+
 ## License
 
 MIT, except the wiring diagrams (CC BY-SA 4.0, see above). Based on [Longwave Pico](https://github.com/carter-oswald-dev/Pi-pico-time-signal-generator-) by carter-oswald-dev.
