@@ -21,9 +21,12 @@ import timecode
 # "crash":   crash the transmitter once at the start of its second minute;
 #            expect "Transmit error", "Transmitter stopped; re-syncing", then
 #            a restart
+# "nosync":  after the first sync, fail the next two NTP re-syncs; expect
+#            "NTP sync failed" at about 2:00 and 2:30, the LED flickering
+#            between time code blinks, then a normal sync at about 3:00
 MODE = "drift"
 
-if MODE in ("drift", "restart"):
+if MODE in ("drift", "restart", "nosync"):
     main.RESYNC_MS = 120_000
 if MODE == "restart":
     main.MAX_DRIFT_US = 1
@@ -37,6 +40,16 @@ if MODE == "crash":
         return _frame(epoch_s)
 
     timecode.frame = frame  # transmitter.py calls timecode.frame each minute
+elif MODE == "nosync":
+    _query, _syncs = main.ntp.query, [0]
+
+    def query(host):
+        _syncs[0] += 1
+        if _syncs[0] in (2, 3):
+            raise OSError("test sync failure")
+        return _query(host)
+
+    main.ntp.query = query
 elif MODE not in ("drift", "restart"):
     raise SystemExit("Unknown MODE: %r" % MODE)
 

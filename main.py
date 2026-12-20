@@ -52,12 +52,17 @@ def show(epoch, sec, frame):
 
 def blink(_):
     # Solid: syncing. Lit while the carrier is reduced: transmitting. Fast blink: sync failed.
+    # Transmitting after a failed re-sync: flickers in the gap after each time code blink.
     global led_on
     pos = transmitter.position()
     if pos:
         epoch, start, frame = pos
         ms = time.ticks_diff(time.ticks_us(), start) // 1000
         on = ms < 0 or (ms < 60_000 and ms % 1000 < frame[ms // 1000])
+        if failed and 0 <= ms < 60_000 and not on:
+            # 50 ms flashes, after 100 ms dark so they can't stretch the blink.
+            in_sec = ms % 1000
+            on = in_sec >= frame[ms // 1000] + 100 and in_sec // 50 % 2 == 1
         if 0 <= ms < 60_000 and shown != (epoch, ms // 1000):
             show(epoch, ms // 1000, frame)
     else:
@@ -156,7 +161,7 @@ def main():
             except Exception as e:  # keep going; Ctrl-C still stops it
                 log("Error:", e)
                 failed = True
-            wait = RESYNC_MS if transmitter.running() else RETRY_MS
+            wait = RESYNC_MS if transmitter.running() and not failed else RETRY_MS
             next_sync = time.ticks_add(time.ticks_ms(), wait)
         time.sleep_ms(1000)
 
