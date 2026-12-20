@@ -144,12 +144,17 @@ def step(anchor):
 def main():
     global failed
     timer = machine.Timer(period=20, callback=blink)
+    # Return rather than raise SystemExit: MicroPython soft-reboots when main.py
+    # raises SystemExit, which would rerun main.py in an endless loop. Returning
+    # drops to the REPL, where the timer keeps fast-blinking the LED.
     if not config:
         failed = True
-        raise SystemExit("config.py is missing; copy example.config.py to config.py")
+        log("config.py is missing; copy example.config.py to config.py")
+        return
     if not config.WIFI_SSID:
         failed = True
-        raise SystemExit("Set WIFI_SSID and WIFI_PASSWORD in config.py")
+        log("Set WIFI_SSID and WIFI_PASSWORD in config.py")
+        return
     next_sync = time.ticks_ms()
     while True:
         now = time.ticks_ms()
