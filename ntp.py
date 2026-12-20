@@ -32,6 +32,8 @@ def _query_once(addr):
         s.close()
     if len(data) < 48 or data[0] & 7 != 4 or not 0 < data[1] < 16:
         raise OSError("bad NTP reply")
+    if data[0] >> 6 == 3:  # leap indicator 3: the server's own clock isn't synced
+        raise OSError("NTP server not synchronized")
     server_rx, server_tx = _timestamp_us(data, 32), _timestamp_us(data, 40)
     rtt = max(0, utime.ticks_diff(received, sent) - (server_tx - server_rx))
     return received, server_tx + rtt // 2, rtt
