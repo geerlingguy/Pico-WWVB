@@ -82,7 +82,11 @@ def start(epoch, ticks_us):
     global _running, _adjust_us
     _running = True
     _adjust_us = 0
-    _thread.start_new_thread(_run, (epoch, ticks_us))
+    try:
+        _thread.start_new_thread(_run, (epoch, ticks_us))
+    except Exception:
+        _running = False
+        raise
 
 
 def stop():

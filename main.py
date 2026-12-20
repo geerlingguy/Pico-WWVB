@@ -116,20 +116,37 @@ def correct_drift(anchor, position):
     log("Drift correction: %+.1f ms" % (delta / 1000))
 
 
+def step(anchor):
+    position = transmitter.position()
+    if position:
+        correct_drift(anchor, position)
+    elif not transmitter.running():
+        start(anchor)
+
+
 def main():
     global failed
     timer = machine.Timer(period=20, callback=blink)
     if not config.WIFI_SSID:
         failed = True
         raise SystemExit("Set WIFI_SSID and WIFI_PASSWORD in config.py")
+    next_sync = time.ticks_ms()
     while True:
-        anchor = sync()
-        position = transmitter.position()
-        if anchor and position:
-            correct_drift(anchor, position)
-        elif anchor and not transmitter.running():
-            start(anchor)
-        time.sleep_ms(RESYNC_MS if transmitter.running() else RETRY_MS)
+        now = time.ticks_ms()
+        if not transmitter.running() and time.ticks_diff(next_sync, now) > RETRY_MS:
+            log("Transmitter stopped; re-syncing")
+            next_sync = now
+        if time.ticks_diff(now, next_sync) >= 0:
+            try:
+                anchor = sync()
+                if anchor:
+                    step(anchor)
+            except Exception as e:  # keep going; Ctrl-C still stops it
+                log("Error:", e)
+                failed = True
+            wait = RESYNC_MS if transmitter.running() else RETRY_MS
+            next_sync = time.ticks_add(time.ticks_ms(), wait)
+        time.sleep_ms(1000)
 
 
 if __name__ == "__main__":
