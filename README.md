@@ -92,7 +92,7 @@ The Pico's onboard LED shows its status:
 | Solid | Connecting to Wi-Fi and syncing with NTP, then waiting for the next full minute |
 | Short and long blinks | Transmitting; the LED blinks out the WWVB time code (see below) |
 | Blinks with a quick flicker after each | Still transmitting, but the last NTP re-sync failed; it retries every 30 seconds |
-| Fast blink | Wi-Fi or NTP sync failed, or another error stopped the transmitter; it retries every 30 seconds (also shown if `WIFI_SSID` isn't set) |
+| Fast blink | Wi-Fi or NTP sync failed, or another error stopped the transmitter; it retries every 30 seconds. If `config.py` is missing or `WIFI_SSID` isn't set, it fast-blinks without retrying: fix the config and reset the Pico |
 
 Then start a manual sync on the clock (or pull and reinsert its battery) with the antenna in place. Most clocks set themselves within 3–10 minutes.
 

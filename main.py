@@ -7,7 +7,10 @@ import time
 import machine
 import network
 
-import config
+try:
+    import config
+except ImportError:  # checked in main(), once the LED can show it
+    config = None
 import ntp
 import timecode
 import transmitter
@@ -141,6 +144,9 @@ def step(anchor):
 def main():
     global failed
     timer = machine.Timer(period=20, callback=blink)
+    if not config:
+        failed = True
+        raise SystemExit("config.py is missing; copy example.config.py to config.py")
     if not config.WIFI_SSID:
         failed = True
         raise SystemExit("Set WIFI_SSID and WIFI_PASSWORD in config.py")
