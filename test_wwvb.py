@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Desktop test: decode every 97th minute of 2026-2027 from timecode.frame()
-and check markers, fields, and DST bits against datetime/zoneinfo."""
+"""Check timecode.frame() against datetime/zoneinfo for 2026-2028, including the 2028 leap year."""
 
+import calendar
 import datetime as dt
 import zoneinfo
 import timecode
@@ -23,17 +23,32 @@ def dst(t):
     return int(bool(t.astimezone(CHICAGO).dst()))
 
 
-t = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
-n = 0
-while t.year < 2028:
+def check(t):
     frame = timecode.frame(int(t.timestamp()))
     got = decode(frame)
     midnight = t.replace(hour=0, minute=0)
     want = (t.minute, t.hour, t.timetuple().tm_yday, t.year % 100,
-            int(t.year % 4 == 0), dst(midnight + dt.timedelta(days=1)), dst(midnight))
+            int(calendar.isleap(t.year)), dst(midnight + dt.timedelta(days=1)), dst(midnight))
     assert got == want, (t, got, want)
     assert timecode.decode(frame) == (*want[:3], 2000 + want[3], want[5:]), t
+
+
+utc = dt.timezone.utc
+t = dt.datetime(2026, 1, 1, tzinfo=utc)
+n = 0
+while t.year < 2029:
+    check(t)
     n += 1
     t += dt.timedelta(minutes=97)
+
+for year in (2026, 2027, 2028):
+    feb_end = 29 if calendar.isleap(year) else 28
+    for t in (dt.datetime(year, 2, feb_end, 12, 34, tzinfo=utc),
+              dt.datetime(year, 3, 1, 0, 0, tzinfo=utc),
+              dt.datetime(year, 12, 31, 23, 59, tzinfo=utc)):
+        check(t)
+        n += 1
+
+assert timecode.decode(timecode.frame(int(dt.datetime(2028, 12, 31, tzinfo=utc).timestamp())))[2] == 366
 
 print("OK: %d frames match" % n)

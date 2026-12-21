@@ -18,6 +18,8 @@ _pins = (machine.Pin(0), machine.Pin(1))  # physical pins 1 and 2
 _running = False
 _position = None  # (epoch_s, ticks_us, frame) of the current minute
 _adjust_us = 0    # applied at the next frame boundary
+_stop = False     # set by stop(); the loop exits at the next second
+_error = None     # why the loop last stopped, for main.py to log
 
 
 @rp2.asm_pio(set_init=(rp2.PIO.OUT_LOW, rp2.PIO.OUT_LOW))
@@ -48,7 +50,7 @@ def _wait_until(deadline):
 
 
 def _run(epoch, start):
-    global _running, _position, _adjust_us
+    global _running, _position, _adjust_us, _error
     try:
         _off()
         # 2 instructions per cycle; 120 kHz divides 150 MHz exactly on a Pico 2.
@@ -62,11 +64,13 @@ def _run(epoch, start):
                 _wait_until(utime.ticks_add(second, low_ms * 1000))
                 _on()
                 _wait_until(utime.ticks_add(second, 1_000_000))
+                if _stop:
+                    return
             adj, _adjust_us = _adjust_us, 0
             start = utime.ticks_add(start, 60_000_000 + adj)
             epoch += 60
     except Exception as e:
-        print("Transmit error:", e)
+        _error = e  # not printed here: it would land mid time code line
     finally:
         _off()
         _position = None
@@ -76,13 +80,39 @@ def _run(epoch, start):
 def start(epoch, ticks_us):
     """Start sending, with the minute at UTC epoch second `epoch` beginning
     at ticks_us(). Runs on the second core."""
-    global _running
+    global _running, _adjust_us
     _running = True
-    _thread.start_new_thread(_run, (epoch, ticks_us))
+    _adjust_us = 0
+    try:
+        _thread.start_new_thread(_run, (epoch, ticks_us))
+    except Exception:
+        _running = False
+        raise
+
+
+def stop():
+    """Stop sending and wait (up to 2 s) for the second core to finish."""
+    global _stop
+    _stop = True
+    try:
+        for _ in range(200):
+            if not _running:
+                return
+            utime.sleep_ms(10)
+        raise OSError("transmitter did not stop")
+    finally:
+        _stop = False
 
 
 def running():
     return _running
+
+
+def take_error():
+    """The exception that stopped the transmitter, once; else None."""
+    global _error
+    e, _error = _error, None
+    return e
 
 
 def position():

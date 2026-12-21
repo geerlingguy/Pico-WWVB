@@ -91,7 +91,8 @@ The Pico's onboard LED shows its status:
 | --- | --- |
 | Solid | Connecting to Wi-Fi and syncing with NTP, then waiting for the next full minute |
 | Short and long blinks | Transmitting; the LED blinks out the WWVB time code (see below) |
-| Fast blink | Wi-Fi or NTP sync failed (or `WIFI_SSID` isn't set); it retries every 30 seconds |
+| Blinks with a quick flicker after each | Still transmitting, but the last NTP re-sync failed; it retries every 30 seconds |
+| Fast blink | Wi-Fi or NTP sync failed, or another error stopped the transmitter; it retries every 30 seconds. If `config.py` is missing or `WIFI_SSID` isn't set, it fast-blinks without retrying: fix the config and reset the Pico |
 
 Then start a manual sync on the clock (or pull and reinsert its battery) with the antenna in place. Most clocks set themselves within 3–10 minutes.
 
@@ -127,7 +128,9 @@ M 10100011M 001000001M 001100001M 010100000M 000000010M 011000000M  21:53 UTC, d
 
 ## Testing
 
-`uv run test_wwvb.py` checks the generated time code against Python's `datetime` for two years of minutes, including the DST changeovers.
+`uv run test_wwvb.py` checks the generated time code against Python's `datetime` for three years of minutes, including the DST changeovers and the 2028 leap year.
+
+`device_test.py` tries the drift correction and crash recovery on a real Pico, by overriding settings in memory instead of editing the code. Copy the normal files over as in Setup, set `MODE` at the top of the script (`drift`, `restart`, `crash`, or `nosync`), then run it from your computer with `uvx mpremote run device_test.py`. Its comments say what to look for in each mode. `uvx mpremote reset` goes back to normal operation.
 
 ## License
 
