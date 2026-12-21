@@ -65,7 +65,7 @@ def blink(_):
         if failed and 0 <= ms < 60_000 and not on:
             # 50 ms flashes, after 100 ms dark so they can't stretch the blink.
             in_sec = ms % 1000
-            on = in_sec >= frame[ms // 1000] + 100 and in_sec // 50 % 2 == 1
+            on = in_sec >= frame[ms // 1000] + 100 and in_sec // 50 % 2 == 0
         if 0 <= ms < 60_000 and shown != (epoch, ms // 1000):
             show(epoch, ms // 1000, frame)
     else:
@@ -163,7 +163,7 @@ def main():
             log("Transmit error:", err)
         if not transmitter.running() and time.ticks_diff(next_sync, now) > RETRY_MS:
             log("Transmitter stopped; re-syncing")
-            next_sync = now
+            next_sync = time.ticks_add(now, RETRY_MS)
         if time.ticks_diff(now, next_sync) >= 0:
             try:
                 anchor = sync()

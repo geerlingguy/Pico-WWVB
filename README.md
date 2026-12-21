@@ -130,7 +130,7 @@ M 10100011M 001000001M 001100001M 010100000M 000000010M 011000000M  21:53 UTC, d
 
 `uv run test_wwvb.py` checks the generated time code against Python's `datetime` for three years of minutes, including the DST changeovers and the 2028 leap year.
 
-`device_test.py` tries the drift correction and crash recovery on a real Pico, by overriding settings in memory instead of editing the code. Copy the normal files over as in Setup, set `MODE` at the top of the script (`drift`, `restart`, or `crash`), then run it from your computer with `uvx mpremote run device_test.py`. Its comments say what to look for in each mode. `uvx mpremote reset` goes back to normal operation.
+`device_test.py` tries the drift correction and crash recovery on a real Pico, by overriding settings in memory instead of editing the code. Copy the normal files over as in Setup, set `MODE` at the top of the script (`drift`, `restart`, `crash`, or `nosync`), then run it from your computer with `uvx mpremote run device_test.py`. Its comments say what to look for in each mode. `uvx mpremote reset` goes back to normal operation.
 
 ## License
 
