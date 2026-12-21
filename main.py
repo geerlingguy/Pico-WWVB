@@ -30,10 +30,9 @@ DST = {(0, 0): "standard time", (1, 1): "DST", (1, 0): "DST starts today", (0, 1
 
 def log(*args):
     global line_open, resume
-    if line_open:
-        print()  # end the time code line first
-        line_open, resume = False, True
-    print(*args)
+    msg = ("\n" if line_open else "") + " ".join(str(a) for a in args)  # one print, so a tick can't split it
+    line_open, resume = False, resume or line_open
+    print(msg)
 
 
 def show(epoch, sec, frame):
@@ -160,7 +159,7 @@ def main():
         now = time.ticks_ms()
         err = transmitter.take_error()
         if err:
-            log("Transmit error:", err)
+            log("Transmit error:", repr(err))
         if not transmitter.running() and time.ticks_diff(next_sync, now) > RETRY_MS:
             log("Transmitter stopped; re-syncing")
             next_sync = time.ticks_add(now, RETRY_MS)
@@ -170,7 +169,7 @@ def main():
                 if anchor:
                     step(anchor)
             except Exception as e:  # keep going; Ctrl-C still stops it
-                log("Error:", e)
+                log("Error:", repr(e))
                 failed = True
             wait = RESYNC_MS if transmitter.running() and not failed else RETRY_MS
             next_sync = time.ticks_add(time.ticks_ms(), wait)
