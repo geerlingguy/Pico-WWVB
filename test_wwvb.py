@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Desktop test: decode every 97th minute of 2026-2028 from timecode.frame()
-and check markers, fields, and DST bits against datetime/zoneinfo. 2028 is
-a leap year, and the last day of February and of each year is always
-checked."""
+"""Check timecode.frame() against datetime/zoneinfo for 2026-2028, including the 2028 leap year."""
 
 import calendar
 import datetime as dt

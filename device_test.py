@@ -1,29 +1,12 @@
-"""
-device_test.py — try the drift correction and crash recovery on a Pico
-without editing main.py or transmitter.py. Settings are overridden in
-memory only, so a reset puts the Pico back to normal.
-
-Copy the normal files first, set MODE below, then run this from your
-computer (it isn't copied to the Pico):
-
-  uvx mpremote cp main.py transmitter.py timecode.py ntp.py config.py :
-  uvx mpremote run device_test.py
-
-Ctrl-C stops it; `uvx mpremote reset` goes back to normal operation.
-"""
+"""Try drift correction and crash recovery on a Pico; see README.md's Testing section."""
 
 import main
 import timecode
 
-# "drift":   re-sync every 2 minutes; expect "Drift correction: ..." lines
-# "restart": treat every correction as too large; expect "Clock off by
-#            ... restarting the transmitter", then a restart at the next minute
-# "crash":   crash the transmitter once at the start of its second minute;
-#            expect "Transmit error", "Transmitter stopped; re-syncing", then
-#            a restart
-# "nosync":  after the first sync, fail the next two NTP re-syncs; expect
-#            "NTP sync failed" at about 2:00 and 2:30, the LED flickering
-#            between time code blinks, then a normal sync at about 3:00
+# drift:   re-sync every 2 min; expect small "Drift correction" lines.
+# restart: every correction counts as too large; expect a restart at the next minute.
+# crash:   crash the transmitter once; expect "Transmit error", then a restart.
+# nosync:  fail the 2nd and 3rd NTP syncs; expect the LED to flicker until a sync works.
 MODE = "drift"
 
 if MODE in ("drift", "restart", "nosync"):
@@ -39,7 +22,7 @@ if MODE == "crash":
             raise ValueError("test crash")
         return _frame(epoch_s)
 
-    timecode.frame = frame  # transmitter.py calls timecode.frame each minute
+    timecode.frame = frame
 elif MODE == "nosync":
     _query, _syncs = main.ntp.query, [0]
 

@@ -24,13 +24,14 @@ led_on = None
 failed = False
 shown = None  # (epoch, second) last printed to the console
 line_open = False  # a time code line is partly printed
-resume = False     # a log() broke into it; pad the next symbol back to its column
+resume = False     # a log() broke the line; pad the next symbol to its column
 DST = {(0, 0): "standard time", (1, 1): "DST", (1, 0): "DST starts today", (0, 1): "DST ends today"}
 
 
 def log(*args):
     global line_open, resume
-    msg = ("\n" if line_open else "") + " ".join(str(a) for a in args)  # one print, so a tick can't split it
+    # One print, so a timer tick can't land between the newline and the message.
+    msg = ("\n" if line_open else "") + " ".join(str(a) for a in args)
     line_open, resume = False, resume or line_open
     print(msg)
 
@@ -40,7 +41,7 @@ def show(epoch, sec, frame):
     global shown, line_open, resume
     shown = (epoch, sec)
     if resume and sec:
-        # Each symbol is one column, plus a space after each marker.
+        # One column per symbol, plus a space after each marker.
         print(" " * (sec + sum(1 for m in timecode.MARKERS if m < sec)), end="")
     resume = False
     print({200: "0", 500: "1", 800: "M"}[frame[sec]], end="")
@@ -54,7 +55,6 @@ def show(epoch, sec, frame):
 
 def blink(_):
     # Solid: syncing. Lit while the carrier is reduced: transmitting. Fast blink: sync failed.
-    # Transmitting after a failed re-sync: flickers in the gap after each time code blink.
     global led_on
     pos = transmitter.position()
     if pos:
@@ -62,7 +62,7 @@ def blink(_):
         ms = time.ticks_diff(time.ticks_us(), start) // 1000
         on = ms < 0 or (ms < 60_000 and ms % 1000 < frame[ms // 1000])
         if failed and 0 <= ms < 60_000 and not on:
-            # 50 ms flashes, after 100 ms dark so they can't stretch the blink.
+            # Re-sync failed: 50 ms flashes after each blink, 100 ms clear of it.
             in_sec = ms % 1000
             on = in_sec >= frame[ms // 1000] + 100 and in_sec // 50 % 2 == 0
         if 0 <= ms < 60_000 and shown != (epoch, ms // 1000):
@@ -117,13 +117,10 @@ def start(anchor):
 
 
 def correct_drift(anchor, position):
-    # How far the current minute's actual start is from where NTP says it
-    # should be. Worked out in epoch microseconds rather than ticks, so a
-    # large error can't be hidden by ticks_us() wrapping.
+    # Epoch microseconds, not ticks, so ticks_us() wrapping can't hide a large error.
     epoch, ticks, _ = position
     delta = epoch * 1_000_000 - (anchor[1] + time.ticks_diff(ticks, anchor[0]))
     if abs(delta) > MAX_DRIFT_US:
-        # Too far off to nudge: the minutes would no longer match their labels.
         log("Clock off by %+.1f s; restarting the transmitter" % (delta / 1_000_000))
         transmitter.stop()
         start(anchor)
@@ -143,9 +140,7 @@ def step(anchor):
 def main():
     global failed
     timer = machine.Timer(period=20, callback=blink)
-    # Return rather than raise SystemExit: MicroPython soft-reboots when main.py
-    # raises SystemExit, which would rerun main.py in an endless loop. Returning
-    # drops to the REPL, where the timer keeps fast-blinking the LED.
+    # SystemExit in main.py soft-reboots into a loop; return to the REPL instead.
     if not config:
         failed = True
         log("config.py is missing; copy example.config.py to config.py")
