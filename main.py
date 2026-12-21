@@ -155,8 +155,9 @@ def main():
         err = transmitter.take_error()
         if err:
             log("Transmit error:", repr(err))
+            failed = True
         if not transmitter.running() and time.ticks_diff(next_sync, now) > RETRY_MS:
-            log("Transmitter stopped; re-syncing")
+            log("Transmitter stopped; re-syncing in %d s" % (RETRY_MS // 1000))
             next_sync = time.ticks_add(now, RETRY_MS)
         if time.ticks_diff(now, next_sync) >= 0:
             try:
